@@ -1,0 +1,22 @@
+# Downloaded airgap packages (large tgz files)
+airgap-packages/
+
+# Verdaccio runtime data
+verdaccio/storage/
+verdaccio/migration/
+verdaccio/backup-before-import-*/
+verdaccio/import-tmp-*/
+
+# IDE
+.idea/
+
+# Node
+node_modules/
+.pnpm-store/
+
+# Transient state
+registry-state.json
+
+# OS
+Thumbs.db
+Desktop.ini
