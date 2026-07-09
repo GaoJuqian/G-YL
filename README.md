@@ -33,7 +33,10 @@
 
 ## 快速开始
 
-## 推荐使用 .\pnpm-airgap.cmd Wizard 交互式命令窗口
+### ***推荐使用交互式命令窗口***
+```powershell
+.\pnpm-airgap.cmd Wizard
+```
 
 ### 1. 启动 Verdaccio（离线环境）
 
