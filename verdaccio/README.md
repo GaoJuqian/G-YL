@@ -1,116 +1,105 @@
-# Verdaccio Docker Compose
+# Verdaccio 本机离线运行版
 
-这是一个使用 Docker Compose 启动 Verdaccio 私有 npm 仓库的配置。配置、包存储和插件目录都挂载在宿主机目录中，容器删除后数据不会丢失。
+本目录使用便携 Node.js 直接运行 Verdaccio，不依赖 Docker。离线电脑不会下载或安装任何 npm 包。
 
-## 启动服务
+## 有网电脑准备
+
+在项目根目录执行：
 
 ```powershell
-docker compose up -d --build
+.\verdaccio\prepare-offline.cmd
 ```
 
-启动后访问：
+脚本会完成以下工作：
+
+1. 从 Node.js 官方地址下载 Windows x64 便携版并校验官方 SHA256。
+2. 根据 `package-lock.json` 安装 Verdaccio 的锁定生产依赖。
+3. 生成离线运行包并再次解压校验目录结构。
+4. 为最终运行包生成 `.sha256` 校验文件。
+
+重复构建时使用：
+
+```powershell
+.\verdaccio\prepare-offline.cmd -Force
+```
+
+网络使用代理或内部 npm 源时，可以指定 registry：
+
+```powershell
+.\verdaccio\prepare-offline.cmd -Registry https://registry.example.com -Force
+```
+
+必须把下面两个文件一起带到离线电脑：
 
 ```text
-http://localhost:4873
+runtime\verdaccio-runtime-win-x64.zip
+runtime\verdaccio-runtime-win-x64.zip.sha256
 ```
 
-## 一键脚本
-
-在 Windows 下，可以直接在当前目录执行：
+## 离线启动与停止
 
 ```powershell
-.\start.cmd
-.\stop.cmd
+.\verdaccio\start.cmd
+.\verdaccio\status.cmd
+.\verdaccio\stop.cmd
 ```
 
-`start.cmd` 会执行 `docker compose up -d`。如果本地镜像 `local/verdaccio:6` 不存在，会先自动构建镜像。
+首次启动会执行 SHA256 校验，并把运行包原子解压到 `runtime\current`。后续启动会复用已校验的内容；运行包变化时会自动重新解压。
 
-`stop.cmd` 会执行 `docker compose down`，只停止并删除容器和 Compose 网络，不会删除 `conf`、`storage`、`plugins` 这些外部挂载目录。
-
-## 迁移导出
-
-导出迁移包：
+默认地址为 `http://localhost:4873`，监听地址为 `0.0.0.0:4873`。可覆盖参数：
 
 ```powershell
-.\export.cmd
+.\verdaccio\start.cmd -Listen 127.0.0.1:4873 -PublicUrl http://localhost:4873
 ```
 
-迁移包会生成到：
+后台进程只会由保存的 PID 和启动时间共同识别，`stop.cmd` 不会终止占用 4873 端口的其他程序。
 
-```text
-.\migration\verdaccio-migration-YYYYMMDD-HHMMSS.tar.gz
-```
+## 数据与日志
 
-迁移包包含：
+- `conf`：Verdaccio 配置，路径均相对当前目录。
+- `storage`：npm 包、元数据和 `htpasswd` 用户文件。
+- `plugins`：本地插件目录。
+- `logs`：标准输出和错误日志。
+- `run`：受管进程记录。
+- `runtime`：离线压缩包和自动解压后的便携运行时。
 
-- Docker 镜像 `local/verdaccio:6`
-- `docker-compose.yml`
-- `Dockerfile`
-- `conf`、`storage`、`plugins` 外部挂载目录
+停止服务或更新运行时不会删除 `storage`。
 
-## 迁移导入
+## 迁移
 
-导入 `migration` 目录下最新的迁移包：
+完整导出：
 
 ```powershell
-.\import.cmd
+.\verdaccio\export.cmd
 ```
 
-导入指定迁移包：
+导出脚本会短暂停止本项目管理的服务，创建一致的数据快照，然后恢复原运行状态。默认迁移包包含离线运行时，目标电脑无需联网。
+
+仅导出数据：
 
 ```powershell
-.\import.cmd C:\path\to\verdaccio-migration-YYYYMMDD-HHMMSS.tar.gz
+.\verdaccio\export.cmd -ExcludeRuntime
 ```
 
-导入脚本会执行以下操作：
+导入最新迁移包或指定文件：
 
-- 加载迁移包中的 Docker 镜像
-- 停止当前 Verdaccio Compose 服务
-- 将当前本地文件备份到 `backup-before-import-YYYYMMDD-HHMMSS`
-- 还原迁移包中的配置、存储和插件目录
-- 重新启动 Verdaccio
+```powershell
+.\verdaccio\import.cmd
+.\verdaccio\import.cmd C:\backup\verdaccio-migration-20260723-120000.zip
+```
 
-## 外部挂载目录
+导入前的现有目录会备份到 `backup-before-import-*`。如果导入失败，脚本会回滚原数据；失败的数据保留在 `failed-import-*` 便于排查。
 
-Compose 文件会把宿主机目录挂载到容器中：
-
-- `./conf` -> `/verdaccio/conf`
-- `./storage` -> `/verdaccio/storage`
-- `./plugins` -> `/verdaccio/plugins`
-
-包文件、用户信息和插件文件都会保存在宿主机目录中，而不是只存在于容器内部。
+旧版 Docker `.tar.gz` 迁移包可以直接导入。脚本不会解压或加载其中的镜像，只迁移配置、存储和插件，并自动转换 `/verdaccio/...` 路径。
 
 ## npm 使用
 
-切换 npm registry 到本地 Verdaccio：
-
 ```powershell
-npm set registry http://localhost:4873
+.\verdaccio\npm.cmd adduser --registry http://localhost:4873 --auth-type=legacy
+.\verdaccio\npm.cmd publish --registry http://localhost:4873
+.\verdaccio\npm.cmd view package-name --registry http://localhost:4873
 ```
 
-登录或创建用户：
+`npm.cmd` 使用离线运行包内的 npm，并把缓存写入本项目的 `run\npm-cache`，不依赖系统 npm 配置。
 
-```powershell
-npm adduser --registry http://localhost:4873
-```
-
-发布包：
-
-```powershell
-npm publish --registry http://localhost:4873
-```
-
-切回官方 npm registry：
-
-```powershell
-npm set registry https://registry.npmjs.org/
-```
-
-## Linux 权限说明
-
-Verdaccio 官方镜像默认使用非 root 用户运行。如果在 Linux 上使用绑定挂载后目录不可写，可以执行：
-
-```bash
-sudo chown -R 10001:65533 conf storage plugins
-```
-
+服务配置没有上游代理，离线安装只会使用 `storage` 中已经发布的包。

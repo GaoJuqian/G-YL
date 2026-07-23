@@ -1,33 +1,27 @@
 param(
   [string]$OutputDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'migration'),
-  [switch]$SkipBuild
+  [switch]$ExcludeRuntime
 )
 
 . "$PSScriptRoot\common.ps1"
 
-Assert-Docker
-Assert-Tar
-
 Ensure-Directory -Path $OutputDir
-
-if (-not $SkipBuild) {
-  Invoke-Compose -ComposeArgs @('build')
-}
-
-& docker image inspect $Script:ImageName | Out-Null
-if ($LASTEXITCODE -ne 0) {
-  Invoke-Compose -ComposeArgs @('build')
+$managedProcess = Get-OwnedVerdaccioProcess
+$wasRunning = $null -ne $managedProcess
+if ((Test-VerdaccioEndpoint) -and -not $wasRunning) {
+  throw 'A registry is running on port 4873 but is not managed by this project. Stop it before exporting.'
 }
 
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $stagingDir = Join-Path $OutputDir "verdaccio-migration-$timestamp"
-$archivePath = Join-Path $OutputDir "verdaccio-migration-$timestamp.tar.gz"
-
+$archivePath = Join-Path $OutputDir "verdaccio-migration-$timestamp.zip"
 Ensure-Directory -Path $stagingDir
 
 try {
-  Copy-Item -LiteralPath (Join-Path $Script:VerdaccioRoot 'docker-compose.yml') -Destination $stagingDir -Force
-  Copy-Item -LiteralPath (Join-Path $Script:VerdaccioRoot 'Dockerfile') -Destination $stagingDir -Force
+  if ($wasRunning) {
+    Write-Host 'Stopping Verdaccio briefly to create a consistent snapshot...'
+    Stop-OwnedVerdaccio | Out-Null
+  }
 
   foreach ($dirName in @('conf', 'storage', 'plugins')) {
     $source = Join-Path $Script:VerdaccioRoot $dirName
@@ -35,33 +29,61 @@ try {
     if (Test-Path -LiteralPath $source) {
       Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
     }
+    else {
+      Ensure-Directory -Path $target
+    }
   }
 
-  $imageTar = Join-Path $stagingDir 'verdaccio-image.tar'
-  & docker save $Script:ImageName -o $imageTar
-  if ($LASTEXITCODE -ne 0) {
-    throw "docker save failed: $($Script:ImageName)"
+  $runtimeIncluded = $false
+  if (-not $ExcludeRuntime) {
+    $runtimeArchive = Get-RuntimeArchivePath
+    if (-not (Test-Path -LiteralPath $runtimeArchive -PathType Leaf)) {
+      throw "Offline runtime not found: $runtimeArchive. Run .\verdaccio\prepare-offline.cmd first, or use -ExcludeRuntime for a data-only export."
+    }
+
+    $expectedHash = Get-ExpectedArchiveHash -ArchivePath $runtimeArchive
+    $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $runtimeArchive).Hash
+    if ($actualHash -ne $expectedHash) {
+      throw "Offline runtime checksum mismatch: $runtimeArchive"
+    }
+
+    $runtimeTarget = Join-Path $stagingDir 'runtime'
+    Ensure-Directory -Path $runtimeTarget
+    Copy-Item -LiteralPath $runtimeArchive -Destination $runtimeTarget
+    Copy-Item -LiteralPath "$runtimeArchive.sha256" -Destination $runtimeTarget
+    Copy-Item -LiteralPath $Script:RuntimeSpecPath -Destination $stagingDir
+    $runtimeIncluded = $true
   }
 
   $manifest = [ordered]@{
-    createdAt = (Get-Date).ToString('o')
-    image = $Script:ImageName
-    composeFile = 'docker-compose.yml'
-    bindMounts = @('conf', 'storage', 'plugins')
+    schemaVersion = 2
+    type = 'verdaccio-native-node'
+    createdAt = (Get-Date).ToUniversalTime().ToString('o')
+    directories = @('conf', 'storage', 'plugins')
+    runtimeIncluded = $runtimeIncluded
   }
-  $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $stagingDir 'manifest.json') -Encoding UTF8
+  if ($runtimeIncluded) {
+    $spec = Get-RuntimeSpec
+    $manifest['nodeVersion'] = $spec.nodeVersion
+    $manifest['verdaccioVersion'] = $spec.verdaccioVersion
+  }
+  Write-JsonFile -Path (Join-Path $stagingDir 'manifest.json') -Value $manifest
 
-  & tar -czf $archivePath -C $stagingDir .
-  if ($LASTEXITCODE -ne 0) {
-    throw "tar failed: $archivePath"
-  }
+  Compress-DirectoryToZip -SourcePath $stagingDir -ArchivePath $archivePath
 }
 finally {
   if (Test-Path -LiteralPath $stagingDir) {
     Remove-Item -LiteralPath $stagingDir -Recurse -Force
+  }
+  if ($wasRunning) {
+    Write-Host 'Restarting Verdaccio...'
+    & (Join-Path $PSScriptRoot 'start.ps1')
   }
 }
 
 Write-Host ''
 Write-Host 'Verdaccio migration archive exported:'
 Write-Host $archivePath
+if ($ExcludeRuntime) {
+  Write-Warning 'This is a data-only archive. The destination must already have an offline runtime.'
+}

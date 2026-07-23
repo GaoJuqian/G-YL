@@ -6,6 +6,13 @@ verdaccio/storage/
 verdaccio/migration/
 verdaccio/backup-before-import-*/
 verdaccio/import-tmp-*/
+verdaccio/failed-import-*/
+verdaccio/logs/
+verdaccio/run/
+verdaccio/runtime/*
+!verdaccio/runtime/.gitkeep
+!verdaccio/runtime/verdaccio-runtime-win-x64.zip
+!verdaccio/runtime/verdaccio-runtime-win-x64.zip.sha256
 
 # IDE
 .idea/

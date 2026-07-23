@@ -60,6 +60,44 @@ function Assert-Command {
   }
 }
 
+function Initialize-BundledNodeCommands {
+  if ((Get-Command 'node' -ErrorAction SilentlyContinue) -and
+      (Get-Command 'npm' -ErrorAction SilentlyContinue)) {
+    return
+  }
+
+  $bundledNodeDir = Join-Path $Root 'verdaccio\runtime\current\node'
+  if ((Test-Path -LiteralPath (Join-Path $bundledNodeDir 'node.exe') -PathType Leaf) -and
+      (Test-Path -LiteralPath (Join-Path $bundledNodeDir 'npm.cmd') -PathType Leaf)) {
+    $env:PATH = "$bundledNodeDir;$env:PATH"
+    $env:npm_config_cache = Join-Path $Root 'verdaccio\run\npm-cache'
+    if (-not (Test-Path -LiteralPath $env:npm_config_cache)) {
+      New-Item -ItemType Directory -Path $env:npm_config_cache -Force | Out-Null
+    }
+    return
+  }
+
+  $verdaccioScripts = Join-Path $Root 'verdaccio\scripts'
+  $commonScript = Join-Path $verdaccioScripts 'common.ps1'
+  if (-not (Test-Path -LiteralPath $commonScript -PathType Leaf)) {
+    return
+  }
+
+  & {
+    param($CommonScriptPath)
+    . $CommonScriptPath
+    Resolve-VerdaccioRuntime | Out-Null
+  } $commonScript
+
+  if (Test-Path -LiteralPath (Join-Path $bundledNodeDir 'node.exe') -PathType Leaf) {
+    $env:PATH = "$bundledNodeDir;$env:PATH"
+    $env:npm_config_cache = Join-Path $Root 'verdaccio\run\npm-cache'
+    if (-not (Test-Path -LiteralPath $env:npm_config_cache)) {
+      New-Item -ItemType Directory -Path $env:npm_config_cache -Force | Out-Null
+    }
+  }
+}
+
 function Resolve-ExistingPath {
   param(
     [Parameter(Mandatory = $true)]
@@ -293,6 +331,7 @@ function Test-Registry {
 
 function Ensure-Registry {
   if (Test-Registry -Url $Registry) {
+    Initialize-BundledNodeCommands
     return
   }
 
@@ -306,6 +345,7 @@ function Ensure-Registry {
 
     for ($i = 0; $i -lt 20; $i++) {
       if (Test-Registry -Url $Registry) {
+        Initialize-BundledNodeCommands
         return
       }
       Start-Sleep -Seconds 1
@@ -436,6 +476,8 @@ if ($Mode -eq 'Wizard') {
     return
   }
 }
+
+Initialize-BundledNodeCommands
 
 if ($Mode -eq 'Login') {
   Invoke-VerdaccioLogin

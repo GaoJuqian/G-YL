@@ -1,8 +1,14 @@
 . "$PSScriptRoot\common.ps1"
 
-Assert-Docker
+$stopped = Stop-OwnedVerdaccio
+if ($stopped) {
+  Write-Host ''
+  Write-Host 'Verdaccio stopped. Registry data was not deleted.'
+  return
+}
 
-Invoke-Compose -ComposeArgs @('down')
+if (Test-VerdaccioEndpoint) {
+  throw 'A registry is listening on port 4873, but it was not started by this project. It was not stopped.'
+}
 
-Write-Host ''
-Write-Host 'Verdaccio stopped. Bind-mounted data was not deleted.'
+Write-Host 'Verdaccio is already stopped.'

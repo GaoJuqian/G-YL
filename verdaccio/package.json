@@ -1,0 +1,12 @@
+{
+  "name": "g-yl-verdaccio-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned Verdaccio runtime used to build the G-YL offline bundle",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "verdaccio": "6.8.0"
+  }
+}

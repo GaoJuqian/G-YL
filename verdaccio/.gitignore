@@ -1,4 +1,10 @@
 migration/
 backup-before-import-*/
 import-tmp-*/
-
+failed-import-*/
+logs/
+run/
+runtime/*
+!runtime/.gitkeep
+!runtime/verdaccio-runtime-win-x64.zip
+!runtime/verdaccio-runtime-win-x64.zip.sha256

@@ -1,148 +1,111 @@
 # G-YL
 
-将 pnpm 项目依赖迁移到离线环境的完整解决方案。
-基于pnpm-airgap和Verdaccio【docker环境】
+将 pnpm 项目依赖完整迁移到离线 Windows 环境的工具集。Verdaccio 直接作为本机 Node.js 进程运行，不需要 Docker，也不需要在离线电脑执行 `npm install`。
 
-## 问题
+## 运行方式
 
-将 pnpm 项目部署到离线环境，使用其他工具时总是缺少丢失依赖项
+有网电脑只需准备一次离线运行包：
 
-## 解决方案
-
-**pnpm-airgap** 是一个独立 CLI 工具（~1.1MB，仅需 Node.js 18+）：
-
-
-- 读取 `pnpm-lock.yaml`，下载所有依赖为 `.tgz` 包
-- 将 `.tgz` 包发布到本地 Verdaccio 私有 npm registry
-- 支持增量同步、旧版本清理
-
-## 项目结构
-
-```
-├── package/              # pnpm-airgap CLI 工具  (dist/cli.cjs 是入口)
-├── scripts/              # 中文封装 PowerShell 脚本
-├── verdaccio/            # Verdaccio Docker Compose 部署
-│   ├── conf/             # Verdaccio 配置文件
-│   ├── storage/          # 包存储（挂载到宿主机）
-│   ├── scripts/          # 辅助脚本
-│   └── docker-compose.yml
-├── test/                 # 测试项目
-├── pnpm-airgap.cmd       # Windows 入口脚本
-└── pnpm-airgap-2.3.0.tgz # 工具预打包 tarball
+```powershell
+.\verdaccio\prepare-offline.cmd
 ```
 
-## 快速开始
+该命令固定使用并校验以下官方组件：
 
-### ***推荐使用交互式命令窗口***
+- Node.js 24.18.0 LTS Windows x64 便携版
+- Verdaccio 6.8.0 及 `package-lock.json` 中锁定的全部生产依赖
+
+生成文件位于：
+
+```text
+verdaccio\runtime\verdaccio-runtime-win-x64.zip
+verdaccio\runtime\verdaccio-runtime-win-x64.zip.sha256
+```
+
+本分支随附这两个已校验文件，克隆或打包分支后可直接复制到离线电脑。`prepare-offline.cmd` 用于升级固定版本或重新生成运行包。
+
+## 离线电脑快速开始
+
+离线电脑只要求 Windows x64 和 Windows PowerShell 5.1+，无需预装 Node.js、npm、Verdaccio 或 Docker。
+
+```powershell
+# 首次启动会校验并解压便携运行时，然后在后台启动
+.\verdaccio\start.cmd
+
+# 查看服务、进程和运行包状态
+.\verdaccio\status.cmd
+
+# 停止本项目启动的 Verdaccio
+.\verdaccio\stop.cmd
+```
+
+启动后访问 `http://localhost:4873`。日志在 `verdaccio\logs`，PID 记录在 `verdaccio\run`，包和用户数据始终保存在 `verdaccio\storage`。
+
+## 依赖迁移流程
+
+推荐使用中文向导：
+
 ```powershell
 .\pnpm-airgap.cmd Wizard
 ```
 
-### 1. 启动 Verdaccio（离线环境）
+也可以按步骤执行：
 
 ```powershell
-.\verdaccio\start.cmd
-```
-
-### 2. 登录 Verdaccio
-
-```powershell
+# 1. 离线环境登录本地 Verdaccio；服务未启动时会自动启动
 .\pnpm-airgap.cmd Login
-```
 
-首次使用需创建用户，按提示输入用户名/密码/邮箱即可。
-
-### 3. 导出 Verdaccio 状态（增量同步用）
-
-```powershell
+# 2. 导出现有仓库状态，带到有网电脑做增量下载
 .\pnpm-airgap.cmd State -StateFile .\registry-state.json
-```
 
-### 4. 下载依赖包（在线环境）
-
-```powershell
+# 3. 在有网电脑下载 pnpm-lock.yaml 中的依赖
 .\pnpm-airgap.cmd Fetch -Lockfile C:\project\pnpm-lock.yaml -OutputDir .\airgap-packages -RegistryStateFile .\registry-state.json
-```
 
-### 5. 传输到离线环境
-
-将 `airgap-packages\` 目录和 `registry-state.json` 拷贝到离线机器。
-
-### 6. 发布到 Verdaccio（离线环境）
-
-```powershell
+# 4. 将 airgap-packages 带回离线电脑并发布
 .\pnpm-airgap.cmd Publish -PackagesDir .\airgap-packages
-```
 
-### 7. 安装项目依赖
-
-```powershell
+# 5. 项目从本地仓库安装
 pnpm install --registry http://localhost:4873
 ```
 
-## 命令列表
+如果系统没有全局 Node.js/npm，`pnpm-airgap.cmd` 会自动使用 Verdaccio 离线运行包里的便携版本。
 
-| 命令 | 说明 |
-|------|------|
-| `.\pnpm-airgap.cmd Wizard` | 中文交互式向导 |
-| `.\pnpm-airgap.cmd Login` | 登录 Verdaccio |
-| `.\pnpm-airgap.cmd State` | 导出 registry 状态（增量同步） |
-| `.\pnpm-airgap.cmd Fetch` | 从锁文件下载依赖 |
-| `.\pnpm-airgap.cmd Publish` | 发布离线包到 Verdaccio |
-| `.\pnpm-airgap.cmd Prune` | 清理 registry 中不再使用的版本 |
-| `.\pnpm-airgap.cmd Info` | 查看离线包目录信息 |
-| `.\pnpm-airgap.cmd PublishTool` | 发布 pnpm-airgap 工具本身到 Verdaccio |
+## 目录结构
 
-## Verdaccio 管理
-
-```powershell
-.\verdaccio\start.cmd      # 启动
-.\verdaccio\stop.cmd       # 停止
-.\verdaccio\export.cmd     # 导出迁移包
-.\verdaccio\import.cmd     # 导入迁移包
+```text
+├── package/                     # pnpm-airgap CLI
+├── scripts/                     # 中文封装脚本
+├── verdaccio/
+│   ├── conf/                    # 可搬运配置
+│   ├── storage/                 # registry 包和用户数据
+│   ├── runtime/                 # 生成的离线运行包和自动解压目录
+│   ├── scripts/                 # 准备、启动、停止和迁移脚本
+│   ├── package-lock.json        # Verdaccio 完整依赖锁
+│   └── runtime-version.json     # Node/Verdaccio 固定版本
+├── airgap-packages/             # 下载后的项目依赖包
+└── pnpm-airgap.cmd              # Windows 主入口
 ```
 
-启动后访问 `http://localhost:4873`。
-
-## 增量同步
-
-避免每次全量下载已存在的包：
-
-1. 离线环境导出状态：`.\pnpm-airgap.cmd State -StateFile registry-state.json`
-2. 复制 `registry-state.json` 到在线环境
-3. 在线下载时带上状态文件：`.\pnpm-airgap.cmd Fetch ... -RegistryStateFile registry-state.json`
-4. 工具自动跳过已存在于 registry 中的包，只下载新增/更新的
-
-## 原始 CLI
-
-不使用封装脚本时可直接调用：
+## 迁移与备份
 
 ```powershell
-# 下载
-node .\package\dist\cli.cjs fetch -l pnpm-lock.yaml -o .\airgap-packages
+# 默认导出配置、数据、插件和离线运行包
+.\verdaccio\export.cmd
 
-# 发布
-node .\package\dist\cli.cjs publish -p .\airgap-packages -r http://localhost:4873
+# 导入 migration 目录中最新的迁移包
+.\verdaccio\import.cmd
 
-# 清理
-node .\package\dist\cli.cjs prune -l pnpm-lock.yaml -r http://localhost:4873
-
-# 同步
-node .\package\dist\cli.cjs sync -s https://registry.npmjs.org -d http://localhost:4873
+# 导入指定迁移包
+.\verdaccio\import.cmd C:\backup\verdaccio-migration-20260723-120000.zip
 ```
 
-## 兼容性
+新迁移包为 `.zip`，默认可直接带到另一台离线 Windows 电脑。导入脚本也兼容旧版 `.tar.gz` Docker 迁移包：旧镜像会被跳过，容器绝对路径会转换为本机相对路径。
 
-| 组件 | 支持版本 |
-|------|----------|
-| Node.js | 18.0.0+ |
-| pnpm lockfile | v5, v6, v9 |
-| Registry | Verdaccio, Nexus, Artifactory |
-| 平台 | Windows, Linux, macOS |
+完整命令见 [help.md](./help.md)，新手流程见 [pnpm-airgap-使用说明.md](./pnpm-airgap-使用说明.md)。
 
-## 配置
+## 平台范围
 
-详见 `package/README.md`。
+当前便携运行时和管理脚本针对 Windows x64。Verdaccio 监听 `0.0.0.0:4873`，便于离线局域网使用；如不需要局域网访问，应通过防火墙限制 4873 端口。
 
 ## License
 

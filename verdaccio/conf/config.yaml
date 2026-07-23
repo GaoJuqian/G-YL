@@ -1,12 +1,13 @@
-storage: /verdaccio/storage
-plugins: /verdaccio/plugins
+# Paths are relative to this config file so the directory can be moved.
+storage: ../storage
+plugins: ../plugins
 
 web:
   title: Verdaccio
 
 auth:
   htpasswd:
-    file: /verdaccio/storage/htpasswd
+    file: ../storage/htpasswd
     max_users: 1000
 
 packages:

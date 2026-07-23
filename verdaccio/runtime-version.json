@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "platform": "win32-x64",
+  "archive": "verdaccio-runtime-win-x64.zip",
+  "nodeVersion": "24.18.0",
+  "verdaccioVersion": "6.8.0"
+}
