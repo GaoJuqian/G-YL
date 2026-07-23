@@ -15,7 +15,23 @@ if (-not (Test-Path -LiteralPath $packageLock -PathType Leaf)) {
 
 $archivePath = Join-Path $Script:RuntimeRoot $spec.archive
 if ((Test-Path -LiteralPath $archivePath) -and -not $Force) {
-  throw "Runtime archive already exists: $archivePath. Use -Force to rebuild it."
+  try {
+    $expectedArchiveHash = Get-ExpectedArchiveHash -ArchivePath $archivePath
+    $actualArchiveHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivePath).Hash
+  }
+  catch {
+    throw "Runtime archive exists but could not be validated: $archivePath. Use -Force to rebuild it. $($_.Exception.Message)"
+  }
+
+  if ($actualArchiveHash -ne $expectedArchiveHash) {
+    throw "Runtime archive checksum mismatch: $archivePath. Use -Force to rebuild it."
+  }
+
+  Write-Host 'Verdaccio offline runtime already exists and its checksum is valid.'
+  Write-Host "Archive: $archivePath"
+  Write-Host 'No rebuild is needed. Run .\verdaccio\start.cmd to start Verdaccio.'
+  Write-Host 'Use -Force only when you intentionally want to rebuild the runtime.'
+  return
 }
 
 Ensure-Directory -Path $Script:RuntimeRoot

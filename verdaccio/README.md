@@ -2,12 +2,21 @@
 
 本目录使用便携 Node.js 直接运行 Verdaccio，不依赖 Docker。离线电脑不会下载或安装任何 npm 包。
 
-## 有网电脑准备
+## 直接使用
 
-在项目根目录执行：
+本分支已经包含校验通过的离线运行包，正常首次使用直接执行：
 
 ```powershell
-.\verdaccio\prepare-offline.cmd
+.\verdaccio\start.cmd
+.\verdaccio\status.cmd
+```
+
+## 重新生成运行包（可选）
+
+只有升级 Node.js/Verdaccio 固定版本或修复损坏的运行包时，才在有网电脑执行：
+
+```powershell
+.\verdaccio\prepare-offline.cmd -Force
 ```
 
 脚本会完成以下工作：
@@ -17,10 +26,10 @@
 3. 生成离线运行包并再次解压校验目录结构。
 4. 为最终运行包生成 `.sha256` 校验文件。
 
-重复构建时使用：
+不带 `-Force` 执行时，如果现有运行包校验正确，脚本会提示无需重建并成功退出：
 
 ```powershell
-.\verdaccio\prepare-offline.cmd -Force
+.\verdaccio\prepare-offline.cmd
 ```
 
 网络使用代理或内部 npm 源时，可以指定 registry：

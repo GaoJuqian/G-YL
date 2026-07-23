@@ -2,31 +2,9 @@
 
 将 pnpm 项目依赖完整迁移到离线 Windows 环境的工具集。Verdaccio 直接作为本机 Node.js 进程运行，不需要 Docker，也不需要在离线电脑执行 `npm install`。
 
-## 运行方式
+## 快速开始
 
-有网电脑只需准备一次离线运行包：
-
-```powershell
-.\verdaccio\prepare-offline.cmd
-```
-
-该命令固定使用并校验以下官方组件：
-
-- Node.js 24.18.0 LTS Windows x64 便携版
-- Verdaccio 6.8.0 及 `package-lock.json` 中锁定的全部生产依赖
-
-生成文件位于：
-
-```text
-verdaccio\runtime\verdaccio-runtime-win-x64.zip
-verdaccio\runtime\verdaccio-runtime-win-x64.zip.sha256
-```
-
-本分支随附这两个已校验文件，克隆或打包分支后可直接复制到离线电脑。`prepare-offline.cmd` 用于升级固定版本或重新生成运行包。
-
-## 离线电脑快速开始
-
-离线电脑只要求 Windows x64 和 Windows PowerShell 5.1+，无需预装 Node.js、npm、Verdaccio 或 Docker。
+本分支已经包含校验通过的离线运行包。正常首次使用不需要执行 `prepare-offline.cmd`，直接启动：
 
 ```powershell
 # 首次启动会校验并解压便携运行时，然后在后台启动
@@ -39,7 +17,29 @@ verdaccio\runtime\verdaccio-runtime-win-x64.zip.sha256
 .\verdaccio\stop.cmd
 ```
 
-启动后访问 `http://localhost:4873`。日志在 `verdaccio\logs`，PID 记录在 `verdaccio\run`，包和用户数据始终保存在 `verdaccio\storage`。
+离线电脑只要求 Windows x64 和 Windows PowerShell 5.1+，无需预装 Node.js、npm、Verdaccio 或 Docker。启动后访问 `http://localhost:4873`。
+
+## 重新生成运行包（通常不需要）
+
+只有在明确升级固定版本或修复损坏的运行包时，才在有网电脑执行：
+
+```powershell
+.\verdaccio\prepare-offline.cmd -Force
+```
+
+重建命令固定使用并校验以下官方组件：
+
+- Node.js 24.18.0 LTS Windows x64 便携版
+- Verdaccio 6.8.0 及 `package-lock.json` 中锁定的全部生产依赖
+
+生成文件位于：
+
+```text
+verdaccio\runtime\verdaccio-runtime-win-x64.zip
+verdaccio\runtime\verdaccio-runtime-win-x64.zip.sha256
+```
+
+生成的 `.zip` 与 `.sha256` 必须成对保留。日志在 `verdaccio\logs`，PID 记录在 `verdaccio\run`，包和用户数据始终保存在 `verdaccio\storage`。
 
 ## 依赖迁移流程
 
