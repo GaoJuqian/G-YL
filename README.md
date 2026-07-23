@@ -101,7 +101,7 @@ pnpm install --registry http://localhost:4873
 
 新迁移包为 `.zip`，默认可直接带到另一台离线 Windows 电脑。导入脚本也兼容旧版 `.tar.gz` Docker 迁移包：旧镜像会被跳过，容器绝对路径会转换为本机相对路径。
 
-完整命令见 [help.md](./help.md)，新手流程见 [pnpm-airgap-使用说明.md](./pnpm-airgap-使用说明.md)。
+单台电脑首次使用请看 [单机从零使用指南.md](./单机从零使用指南.md)。完整命令见 [help.md](./help.md)，双机迁移流程见 [pnpm-airgap-使用说明.md](./pnpm-airgap-使用说明.md)。
 
 ## 平台范围
 
