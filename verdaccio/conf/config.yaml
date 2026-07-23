@@ -21,7 +21,8 @@ packages:
 
 server:
   keepAliveTimeout: 60
-  max_body_size: 1024mb
+
+max_body_size: 1000gb
 
 middlewares:
   audit:
