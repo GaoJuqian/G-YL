@@ -1,0 +1,4 @@
+#!/bin/bash
+# G-YL verdaccio npm.sh — backward-compat wrapper
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+exec bash "$ROOT/scripts/macos/npm.sh" "$@"

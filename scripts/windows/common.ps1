@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$Script:VerdaccioRoot = Split-Path -Parent $PSScriptRoot
+$Script:VerdaccioRoot = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) verdaccio
 $Script:RuntimeRoot = Join-Path $Script:VerdaccioRoot 'runtime'
 $Script:RuntimeCurrent = Join-Path $Script:RuntimeRoot 'current'
 $Script:RuntimeSpecPath = Join-Path $Script:VerdaccioRoot 'runtime-version.json'

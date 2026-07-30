@@ -1,6 +1,5 @@
 @echo off
 setlocal
-set "ROOT=%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\import.ps1" %*
+set "ROOT=%~dp0.."
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\windows\import.ps1" %*
 exit /b %ERRORLEVEL%
-

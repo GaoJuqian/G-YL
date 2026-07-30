@@ -24,7 +24,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-$Root = Split-Path -Parent $PSScriptRoot
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $CliPath = Join-Path $Root 'package\dist\cli.cjs'
 
 if (-not $PackagesDir) {
@@ -77,7 +77,7 @@ function Initialize-BundledNodeCommands {
     return
   }
 
-  $verdaccioScripts = Join-Path $Root 'verdaccio\scripts'
+  $verdaccioScripts = Join-Path $Root 'scripts\windows'
   $commonScript = Join-Path $verdaccioScripts 'common.ps1'
   if (-not (Test-Path -LiteralPath $commonScript -PathType Leaf)) {
     return
@@ -335,7 +335,7 @@ function Ensure-Registry {
     return
   }
 
-  $startScript = Join-Path $Root 'verdaccio\start.cmd'
+  $startScript = Join-Path $Root 'scripts\windows\start.cmd'
   if ((-not $NoStartRegistry) -and (Test-Path -LiteralPath $startScript)) {
     Write-Host "Registry is not reachable. Starting local Verdaccio..."
     & $startScript

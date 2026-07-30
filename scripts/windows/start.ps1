@@ -35,7 +35,7 @@ foreach ($directory in @(
 
 $stdoutLog = Join-Path $Script:LogDir 'verdaccio.log'
 $stderrLog = Join-Path $Script:LogDir 'verdaccio-error.log'
-$launcherPath = Join-Path $PSScriptRoot 'launch.cjs'
+$launcherPath = Join-Path $Script:VerdaccioRoot 'scripts\launch.cjs'
 $launcherOutput = & $runtime.Node @(
   $launcherPath,
   $runtime.Node,
